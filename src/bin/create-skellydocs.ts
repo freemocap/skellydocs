@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 import Handlebars from "handlebars";
 import prompts from "prompts";
 
@@ -9,6 +10,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // From dist/bin/ we need to go up two levels to reach the package root where templates/ lives
 const PKG_ROOT = path.resolve(__dirname, "..", "..");
 const TEMPLATES_DIR = path.join(PKG_ROOT, "templates");
+
+/** This package's npm name — the dependency that `update` bumps in a consumer site. */
+const PKG_NAME = "@freemocap/skellydocs";
+
+/** Windows needs the `.cmd` shim + a shell to spawn npm (Node refuses bare `.cmd` in execFile). */
+const IS_WINDOWS = process.platform === "win32";
 
 /** Read our own package.json version so templates always match the installed CLI */
 function getOwnVersion(): string {
@@ -156,14 +163,111 @@ function copyFile(src: string, dest: string): void {
   console.log(`  created ${path.relative(process.cwd(), dest)}`);
 }
 
+// --- `update` command: bump an existing site to the latest published skellydocs ---
+
+/** Run npm and capture its stdout (trimmed). */
+function npmCapture(args: string[]): string {
+  return execFileSync(IS_WINDOWS ? "npm.cmd" : "npm", args, {
+    encoding: "utf-8",
+    shell: IS_WINDOWS,
+  }).trim();
+}
+
+/** Run npm, streaming its output straight to the user's terminal. */
+function npmInherit(args: string[]): void {
+  execFileSync(IS_WINDOWS ? "npm.cmd" : "npm", args, {
+    stdio: "inherit",
+    shell: IS_WINDOWS,
+  });
+}
+
+/** Read the package.json of the site the command was invoked in (process.cwd()). */
+function readConsumerPkg(): Record<string, any> {
+  const pkgPath = path.resolve(process.cwd(), "package.json");
+  if (!fs.existsSync(pkgPath)) {
+    throw new Error(
+      "No package.json here — run `skellydocs update` from the root of your docs site.",
+    );
+  }
+  return JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+}
+
+/** The declared skellydocs spec, and whether it lives in devDependencies. */
+function getSkellydocsDep(pkg: Record<string, any>): { spec?: string; isDev: boolean } {
+  const isDev = pkg.devDependencies?.[PKG_NAME] !== undefined;
+  return { spec: pkg.dependencies?.[PKG_NAME] ?? pkg.devDependencies?.[PKG_NAME], isDev };
+}
+
+/** Latest published version, straight from the npm registry. */
+function resolveLatestVersion(): string {
+  const version = npmCapture(["view", PKG_NAME, "version"]);
+  if (!version) {
+    throw new Error(`Could not resolve the latest ${PKG_NAME} version from npm.`);
+  }
+  return version;
+}
+
+/** Version currently installed in ./node_modules, or null if not installed. */
+function getInstalledVersion(): string | null {
+  const installed = path.resolve(process.cwd(), "node_modules", PKG_NAME, "package.json");
+  if (!fs.existsSync(installed)) return null;
+  return JSON.parse(fs.readFileSync(installed, "utf-8")).version as string;
+}
+
+async function runUpdate(): Promise<void> {
+  console.log("\n🦴 skellydocs — update an existing docs site\n");
+
+  const pkg = readConsumerPkg();
+  const { spec, isDev } = getSkellydocsDep(pkg);
+
+  if (!spec) {
+    throw new Error(
+      `${PKG_NAME} is not a dependency of this project — is this a skellydocs docs site?`,
+    );
+  }
+  if (/^(file:|link:|workspace:)/.test(spec)) {
+    throw new Error(
+      `${PKG_NAME} is a local link ("${spec}") — nothing to update. ` +
+        "(This is the dogfood site; it tracks the workspace package directly.)",
+    );
+  }
+
+  const latest = resolveLatestVersion();
+  const installed = getInstalledVersion();
+
+  console.log(`  package.json : ${spec}`);
+  console.log(`  installed    : ${installed ?? "(not installed)"}`);
+  console.log(`  latest       : ${latest}\n`);
+
+  if (installed === latest && spec === `^${latest}`) {
+    console.log(`✅ Already on the latest version (${latest}). Nothing to do.`);
+    return;
+  }
+
+  console.log(`Updating ${PKG_NAME} → ${latest} ...\n`);
+  npmInherit(["install", isDev ? "--save-dev" : "--save", `${PKG_NAME}@${latest}`]);
+
+  if (process.argv.includes("--skip-build")) {
+    console.log(`\n✅ Updated ${PKG_NAME} to ${latest}. Skipped build (--skip-build).`);
+  } else {
+    console.log("\nVerifying the site still builds ...\n");
+    npmInherit(["run", "build"]);
+    console.log(`\n✅ Updated ${PKG_NAME} to ${latest} — and the site still builds.`);
+  }
+
+  console.log("Review the changes and deploy when you're ready.");
+}
+
 async function main(): Promise<void> {
   const command = process.argv[2];
 
   if (command === "init" || !command) {
     await runInit();
+  } else if (command === "update") {
+    await runUpdate();
   } else {
     console.error(`Unknown command: ${command}`);
-    console.error("Usage: skellydocs init");
+    console.error("Usage: skellydocs <init|update>");
     process.exit(1);
   }
 }
@@ -344,6 +448,13 @@ async function runInit(): Promise<void> {
        No extra config needed.
 
     Both sources are merged and deduplicated.
+
+  Keeping this site up to date:
+
+    Pull the latest skellydocs theme any time by running this
+    from the site root:
+
+      npx @freemocap/skellydocs@latest update
 
   Happy documenting! 🦴
 `);

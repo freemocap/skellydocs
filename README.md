@@ -23,7 +23,7 @@ Every FreeMoCap sub-project — SkellyCam, SkellyTracker, FreeMoCap core — get
 
 **CSS design tokens** — `--sk-*` CSS variables that define the palette, plus a full `theme.module.css` with styles for every component. Override `--sk-accent` in your own CSS to give each project its own color identity.
 
-**CLI scaffolder** — `npx @freemocap/skellydocs init` interactively creates a new docs site with all the wiring done.
+**CLI** — `npx @freemocap/skellydocs init` scaffolds a new docs site with all the wiring done; `npx @freemocap/skellydocs@latest update` pulls the latest theme into an existing one.
 
 ## Quick start
 
@@ -393,16 +393,23 @@ This runs `scripts/rebuild-dogfood.mjs`, which deletes `skellydocs-docs/`, rebui
 
 ## Updating an existing docs site
 
-To update a docs site that was previously scaffolded with an older version of skellydocs:
+To pull the latest skellydocs into a site that was scaffolded with an older version, run this from the **site's root directory**:
 
 ```bash
-# In your docs site directory:
+npx @freemocap/skellydocs@latest update
+```
+
+This bumps `@freemocap/skellydocs` to the latest published version — updating both `package.json` and `package-lock.json` — then rebuilds the site to confirm it still compiles. It's safe to re-run: it refuses to touch anything that isn't a skellydocs site, and no-ops when you're already current. Pass `--skip-build` to update without the build step.
+
+> Because `npx ...@latest` fetches the newest CLI, this works even in sites whose installed skellydocs predates the `update` command.
+
+Prefer to do it by hand? The equivalent manual step is:
+
+```bash
 npm install @freemocap/skellydocs@latest
 ```
 
-All theme components, CSS tokens, and styles update automatically through the package. New component props (like `Tip`'s `shortInfo`/`longInfo` or `AiGeneratedBanner`'s `generationType`) are opt-in and backward compatible — existing sites continue to work without changes.
-
-To adopt new features, update your `.mdx` files to use the new props. See the component documentation above.
+Either way, all theme components, CSS tokens, and styles update through the package. New component props (like `Tip`'s `shortInfo`/`longInfo` or `AiGeneratedBanner`'s `generationType`) are opt-in and backward compatible — existing sites keep working without changes. To adopt new features, update your `.mdx` files to use the new props (see the component documentation above).
 
 ## Releasing
 
