@@ -19,9 +19,12 @@ jobs:
           cache: npm
           registry-url: https://registry.npmjs.org
 
+      # OIDC trusted publishing requires npm >= 11.5.1
+      - run: npm install -g npm@latest
+
       - run: npm ci
       - run: npm run build
 
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Auth comes from the OIDC token via `id-token: write`.
+      # Provenance is attached automatically under trusted publishing.
+      - run: npm publish --access public
