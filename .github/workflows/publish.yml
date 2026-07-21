@@ -15,13 +15,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           registry-url: https://registry.npmjs.org
 
-      # OIDC trusted publishing requires npm >= 11.5.1
-      - run: npm install -g npm@latest
-
+      # OIDC trusted publishing requires npm >= 11.5.1; Node 24 (LTS)
+      # bundles npm 11.x, so no separate npm upgrade step is needed.
       - run: npm ci
       - run: npm run build
 
