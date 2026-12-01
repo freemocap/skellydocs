@@ -1,20 +1,25 @@
-# SkellyDocs agent guidance
+# SkellyDocs — Agent Guidance
 
-SkellyDocs owns the shared Docusaurus theme, preset and scaffolding CLI. Consuming
-sites own their content and thin configuration; keep reusable presentation here.
-Browser theme code and the Node CLI are separate build targets.
+Follow the containing workspace's `AGENTS.md` for Git policy, code comments policy, and continuity/skills.
 
-At milestones, checkpoint the objective, decisions and rationale, exact checkout,
-affected consumer/bundle, existing interfaces, validation evidence and next
-action with targeted reading paths. After compaction or handoff, read the
-checkpoint, [CLAUDE.md](CLAUDE.md) and relevant parts of [README.md](README.md),
-then inspect the current implementation/diff and [package.json](package.json).
-For browser-theme changes read `src/theme/`; for scaffolding read `src/bin/` and
-`templates/`. Preserve the browser/Node boundary and existing `--sk-*` tokens.
+## Ownership
 
-Search shared components before duplicating them in a consuming site. Continue
-authorized work once purpose, ownership and validation are clear; ask only for
-consequential intent unresolved by inspection. Follow workspace policy when
-present, preserve user edits and follow the workspace Git authorization and repository-scope policy. Inspect task
-bodies: release commands and setup examples do not authorize publishing, Git
-mutations or dependency changes. Verify generated outputs are ignored or external.
+`@freemocap/skellydocs` owns the shared Docusaurus theme package (`src/theme/`, `src/css/`) and scaffolding CLI (`src/bin/`, `templates/`). Consuming documentation sites own their content and thin configuration. `skellydocs-docs/` is the dogfood Docusaurus site (workspace member via `"@freemocap/skellydocs": "file:.."`).
+
+## Critical rules
+
+- **Strict browser / Node boundary:** `src/theme/` is bundled by Docusaurus/webpack for the browser—**never** import `node:path`, `node:fs`, `node:url`, or any Node.js built-in there. Node.js APIs belong exclusively in `src/bin/` (bundled separately by `tsup`).
+- **Dual build outputs (`tsup.config.ts`):** Theme components build unbundled (`bundle: false`, peer-dependent on React and Docusaurus); the CLI builds bundled (`bundle: true`). CSS is exported directly from source (`src/css/` via `package.json` `exports`), not `dist/`.
+- **Design tokens:** Use `--sk-*` CSS variables from `src/css/custom.css` instead of hardcoded colors/tokens.
+- **Docs conventions:** Current template/dogfood docs use `.mdx` with `AiGeneratedBanner` from `@freemocap/skellydocs`. Edit `templates/` rather than hand-editing `skellydocs-docs/`.
+
+## Commands
+
+```bash
+npm run build                  # build theme + CLI (required before starting docs site)
+npm run dev                    # watch build
+npm start -w skellydocs-docs   # start dogfood docs dev server
+npm run typecheck
+```
+
+Inspect task bodies before running release scripts (`npm run release` bumps, tags, and pushes). See [README.md](README.md).
